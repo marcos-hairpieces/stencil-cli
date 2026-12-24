@@ -149,15 +149,18 @@ internals.getResponse = async (request) => {
             bcAppData = await readStream(tappedStream, false);
         }
     }
-    // cache response
-    cache.put(
-        requestSignature,
-        {
-            bcAppData,
-            response,
-        },
-        internals.getCacheTTL(),
-    );
+    // Cache the response, unless its body is still a stream (images, videos and other raw
+    // content): a stream can only be read once, so a later request would get no data.
+    if (typeof bcAppData?.pipe !== 'function') {
+        cache.put(
+            requestSignature,
+            {
+                bcAppData,
+                response,
+            },
+            internals.getCacheTTL(),
+        );
+    }
     return internals.parseResponse(bcAppData, request, response, responseArgs);
 };
 /**

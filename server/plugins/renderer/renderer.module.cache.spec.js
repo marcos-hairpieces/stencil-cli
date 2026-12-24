@@ -1,6 +1,7 @@
 import axios from 'axios';
 import MockAdapter from 'axios-mock-adapter';
 import path from 'path';
+import { Readable } from 'stream';
 import { jest } from '@jest/globals';
 import Server from '../../index.js';
 import ThemeConfig from '../../../lib/theme-config.js';
@@ -66,5 +67,27 @@ describe('Renderer Plugin cache TTL', () => {
         await server.inject({ ...browserRequest, url: '/checkout.php?fresh=2' });
 
         expect(axiosMock.history.get).toHaveLength(2);
+    });
+
+    it.each([
+        ['image/webp', '/content/trophy.webp'],
+        ['video/mp4', '/content/clip.mp4'],
+    ])('should send the whole file every time %s content is requested', async (type, url) => {
+        const file = Buffer.alloc(100000, 7);
+        axiosMock.reset();
+        // A new stream per request to the store, as with a real response
+        axiosMock
+            .onGet()
+            .reply(() => [
+                200,
+                Readable.from([file], { objectMode: false }),
+                { 'content-type': type },
+            ]);
+
+        const first = await server.inject({ method: 'get', url });
+        const second = await server.inject({ method: 'get', url });
+
+        expect(first.rawPayload).toHaveLength(file.length);
+        expect(second.rawPayload).toHaveLength(file.length);
     });
 });
